@@ -21,8 +21,8 @@ export class TicketsController {
         return this.ticketsService.createAndAnalyze(body);
     }
 
-    @Post('bulk-analyze')
-    analyzeBulk(){
-        return this.ticketsService.analyzeBulk();
-    }
+@Post('bulk-analyze')
+analyzeBulk(@Body() body?: { tickets?: CreateTicketDto[] }) {
+  return this.ticketsService.analyzeBulk(body?.tickets);
+}
 }

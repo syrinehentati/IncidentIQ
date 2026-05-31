@@ -10,7 +10,7 @@ export class TicketsService {
   constructor(
     @InjectRepository(TicketEntity)
     private ticketRepository: Repository<TicketEntity>,
-    private readonly analysisService: AnalysisService,
+    private readonly analysisService: AnalysisService
   ) {}
 
   findAll(): Promise<TicketEntity[]> {
@@ -36,7 +36,7 @@ export class TicketsService {
       dto.title,
       dto.description,
       dto.logs,
-      dto.temperature,
+      dto.temperature
     );
 
     const ticket = this.ticketRepository.create({
@@ -47,17 +47,24 @@ export class TicketsService {
     return this.ticketRepository.save(ticket);
   }
 
-  async analyzeBulk(): Promise<TicketEntity[]> {
-    const fs = require('fs');
-    const path = require('path');
-    const filePath = path.join(__dirname, '../../../', 'mock_tickets.json');
-    const raw = fs.readFileSync(filePath, 'utf8');
-    const mockTickets: CreateTicketDto[] = JSON.parse(raw);
+  async analyzeBulk(tickets?: CreateTicketDto[]): Promise<TicketEntity[]> {
+    let mockTickets: CreateTicketDto[];
+
+    if (tickets && tickets.length > 0) {
+      // use tickets passed from the frontend
+      mockTickets = tickets;
+    } else {
+      // fall back to the hardcoded mock file
+      const fs = require('fs');
+      const path = require('path');
+      const filePath = path.join(__dirname, '../../../', 'mock_tickets.json');
+      const raw = fs.readFileSync(filePath, 'utf8');
+      mockTickets = JSON.parse(raw) as CreateTicketDto[];
+    }
 
     const results: TicketEntity[] = [];
 
     for (const ticket of mockTickets) {
-      // check for duplicate
       const existing = await this.ticketRepository.findOne({
         where: { ticket_id: ticket.ticket_id },
       });
@@ -69,14 +76,10 @@ export class TicketsService {
       const analysis = await this.analysisService.analyzeTicket(
         ticket.title,
         ticket.description,
-        ticket.logs,
+        ticket.logs
       );
 
-      const entity = this.ticketRepository.create({
-        ...ticket,
-        analysis,
-      });
-
+      const entity = this.ticketRepository.create({ ...ticket, analysis });
       const saved = await this.ticketRepository.save(entity);
       results.push(saved);
 
@@ -86,4 +89,3 @@ export class TicketsService {
     return results;
   }
 }
- 
