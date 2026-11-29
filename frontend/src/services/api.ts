@@ -1,6 +1,11 @@
-import axios, { AxiosError } from 'axios';
+import axios, { AxiosError, InternalAxiosRequestConfig } from 'axios';
 import {
   AddToKnowledgeBasePayload,
+  CreateUserPayload,
+  DemoPersona,
+  DirectoryUser,
+  Group,
+  User,
   KnowledgeBaseEntry,
   ResolveTicketPayload,
   Ticket,
@@ -10,6 +15,10 @@ import {
 
 const api = axios.create({
   baseURL: process.env.REACT_APP_API_URL,
+  // Send the httpOnly session cookie with every request.
+  withCredentials: true,
+  // Required by the API on state-changing requests (CSRF protection).
+  headers: { 'X-Requested-With': 'IncidentIQ' },
 });
 
 // ─── global network-error event ──────────────────────────────────────────────
@@ -26,7 +35,28 @@ api.interceptors.response.use(
     }
     return response;
   },
-  (error: AxiosError) => {
+  async (error: AxiosError) => {
+    // Rate limited: wait as long as the server asks, then retry (up to 3 times)
+    // so long-running flows like bulk analysis slow down instead of failing.
+    const config = error.config as
+      | (InternalAxiosRequestConfig & { __retries?: number })
+      | undefined;
+    if (error.response?.status === 429 && config && (config.__retries ?? 0) < 3) {
+      config.__retries = (config.__retries ?? 0) + 1;
+      const retryAfter = Number(error.response.headers['retry-after']);
+      const waitSeconds = Math.min(
+        Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter : 10,
+        60
+      );
+      await new Promise((resolve) => setTimeout(resolve, waitSeconds * 1000));
+      return api(config);
+    }
+
+    // Session missing or expired: let the app return to the login screen.
+    if (error.response?.status === 401 && !config?.url?.startsWith('/auth/')) {
+      window.dispatchEvent(new CustomEvent('app:unauthorized'));
+    }
+
     if (!error.response && !networkErrorPending) {
       // no response = backend unreachable
       networkErrorPending = true;
@@ -160,3 +190,70 @@ export const deleteKnowledgeBaseEntry = async (
     throw handleApiError(err);
   }
 };
+
+// ─── auth & accounts ─────────────────────────────────────────────────────────
+
+/** Small wrapper so every call maps errors the same way. */
+async function call<T>(fn: () => Promise<{ data: T }>): Promise<T> {
+  try {
+    return (await fn()).data;
+  } catch (err) {
+    throw handleApiError(err);
+  }
+}
+
+/** Resolves to null when not signed in. */
+export const getMe = async (): Promise<User | null> => {
+  try {
+    return (await api.get<User>('/auth/me')).data;
+  } catch (err) {
+    if (err instanceof AxiosError && err.response?.status === 401) return null;
+    throw handleApiError(err);
+  }
+};
+
+export const login = (email: string, password: string) =>
+  call<User>(() => api.post<User>('/auth/login', { email, password }));
+
+export const logout = () => call<{ ok: boolean }>(() => api.post<{ ok: boolean }>('/auth/logout'));
+
+export const getDemoPersonas = () =>
+  call<DemoPersona[]>(() => api.get<DemoPersona[]>('/auth/demo'));
+
+export const demoLogin = (persona: string) =>
+  call<User>(() => api.post<User>(`/auth/demo/${encodeURIComponent(persona)}`));
+
+export const getGroups = () => call<Group[]>(() => api.get<Group[]>('/groups'));
+
+export const createGroup = (name: string, description: string) =>
+  call<Group>(() => api.post<Group>('/groups', { name, description }));
+
+export const deleteGroup = (id: string) =>
+  call<{ deleted: boolean }>(() => api.delete<{ deleted: boolean }>(`/groups/${id}`));
+
+export const getDirectory = () =>
+  call<DirectoryUser[]>(() => api.get<DirectoryUser[]>('/users/directory'));
+
+export const getUsers = () => call<User[]>(() => api.get<User[]>('/users'));
+
+export const createUser = (payload: CreateUserPayload) =>
+  call<User>(() => api.post<User>('/users', payload));
+
+export const updateUser = (
+  id: string,
+  payload: Partial<Omit<CreateUserPayload, 'email'>>
+) => call<User>(() => api.patch<User>(`/users/${id}`, payload));
+
+export const deleteUser = (id: string) =>
+  call<{ deleted: boolean }>(() => api.delete<{ deleted: boolean }>(`/users/${id}`));
+
+export const assignTicket = (
+  ticketId: string,
+  payload: { assigned_group_id?: string | null; assignee_id?: string | null }
+) =>
+  call<Ticket>(() =>
+    api.patch<Ticket>(
+      `/tickets/${encodeURIComponent(ticketId)}/assignment`,
+      payload
+    )
+  );

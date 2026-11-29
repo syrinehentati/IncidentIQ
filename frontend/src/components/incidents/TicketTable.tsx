@@ -38,6 +38,7 @@ function TicketTable({
             <th>ID</th>
             <th>Title</th>
             <th>Status</th>
+            <th>Owner</th>
             <th>Severity</th>
             <th>Category</th>
             <th>Language</th>

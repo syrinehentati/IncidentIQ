@@ -4,6 +4,7 @@ import { Ticket } from '../../types';
 import { updateTicketStatus } from '../../services/api';
 import AnalysisResult from '../analyze/AnalysisResult';
 import ResolvePanel from './ResolvePanel';
+import AssignmentPanel from './AssignmentPanel';
 import { OUTCOME_META, STATUS_META, statusOf } from './status';
 
 interface Props {
@@ -87,6 +88,8 @@ function TicketDetailPanel({ ticket, onClose }: Props) {
           ×
         </button>
       </div>
+
+      <AssignmentPanel ticket={ticket} />
 
       {/* workflow actions */}
       {!resolving && (

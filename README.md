@@ -32,6 +32,22 @@ Built for real operational complexity. Not a tutorial project.
 ![Incidents](screenshots/Incidents-Page.jpg)
 ![Incidents](screenshots/Incidents-Page2.jpg)
 
+### Auth, users and groups
+
+| Method | Endpoint | Access | Description |
+| ------ | -------- | ------ | ----------- |
+| `POST` | `/auth/login` | public | Email + password; sets the session cookie |
+| `POST` | `/auth/logout` | public | Clears the session cookie |
+| `GET`  | `/auth/me` | signed in | Current user and groups |
+| `GET`  | `/auth/demo` | public | Demo personas (empty unless `DEMO_MODE=true`) |
+| `POST` | `/auth/demo/:persona` | public | One-click demo sign-in |
+| `GET`  | `/groups` | signed in | Assignment groups |
+| `POST` `PATCH` `DELETE` | `/groups[/:id]` | admin | Manage groups |
+| `GET`  | `/users/directory` | signed in | Names and groups, for picking assignees |
+| `GET` `POST` `PATCH` `DELETE` | `/users[/:id]` | admin | Manage users |
+
+All other endpoints require a signed-in user.
+
 ### Knowledge Base
 
 ![Knowledge Base](screenshots/Knowledge-Base-Page.jpg)
@@ -60,6 +76,14 @@ Built for real operational complexity. Not a tutorial project.
   so teams can fix the underlying cause instead of the symptom
 - **Knowledge base** — verified fixes are weighted above unverified AI
   suggestions when informing future analyses
+- **Teams and access control** — accounts, assignment groups, and per-group
+  ticket visibility enforced on the server; the knowledge base is shared
+  org-wide so every team learns from every fix
+- **AI routing** — the analysis suggests which group should own a ticket,
+  chosen from each group's description; people confirm or reassign, and the
+  dashboard tracks how often the AI's routing held
+- **Measured, not claimed** — `npm run eval` scores the AI on 12 multilingual
+  recurring-incident cases with and without retrieval
 - **Bulk analysis** — upload JSON or Excel files and analyze multiple tickets
   at once with a real-time progress bar
 - **Temperature control** — adjustable AI creativity from fully deterministic
@@ -127,6 +151,10 @@ cp .env.example .env
 # GEMINI_API_KEY=your_key
 # DATABASE_URL=postgresql://postgres:your_password@localhost:5432/ticket_analyzer
 # GEMINI_MODEL=gemini-3-flash-preview   (optional)
+# JWT_SECRET=<48+ random hex chars>
+# ADMIN_EMAIL=you@example.com            first admin, created on startup
+# ADMIN_PASSWORD=...
+# DEMO_MODE=true                         optional: demo groups + one-click logins
 npm run start:dev
 ```
 
@@ -161,6 +189,7 @@ npm start
 | `GET`  | `/tickets/:id`          | Get ticket by ID                  |
 | `POST` | `/tickets`              | Analyze and store a single ticket |
 | `POST` | `/tickets/bulk-analyze` | Bulk analyze multiple tickets     |
+| `PATCH`  | `/tickets/:id/assignment` | Route to a group and/or assignee |
 | `PATCH`  | `/tickets/:id/status`  | Set status to `open` / `in_progress` (reopening clears the resolution) |
 | `POST`   | `/tickets/:id/resolve` | Record the verified fix and AI outcome; saves a verified KB entry |
 | `DELETE` | `/tickets/:id`        | Delete a ticket                   |
@@ -196,6 +225,48 @@ Entries saved straight from AI output are marked **unverified**, and the
 prompt tells the model to trust them less. Only resolving a ticket produces a
 **verified** entry, so the system learns from what worked in practice, not
 from its own guesses.
+
+## Accounts and access
+
+| Role  | Sees                                                         | Can                                  |
+| ----- | ------------------------------------------------------------ | ------------------------------------ |
+| Admin | every ticket                                                 | manage users and groups, bulk import |
+| Agent | tickets of their groups, plus tickets they created           | analyze, assign, resolve, reassign   |
+
+- Sessions are signed JWTs in an `httpOnly` cookie (8 hours); passwords are
+  bcrypt-hashed; login is rate-limited and doesn't reveal whether an email exists
+- Every ticket query is scoped on the server; another group's ticket returns
+  404, so ticket IDs don't leak
+- State-changing requests require an `X-Requested-With` header, which a
+  cross-site form cannot send (CSRF protection), and CORS only allows the
+  origins in `CORS_ORIGINS`
+- The knowledge base is shared across groups: every team learns from every
+  verified fix
+
+**Deploying with the frontend on a different site** (e.g. Netlify + Render):
+set `NODE_ENV=production`, `JWT_SECRET`, `CORS_ORIGINS=<frontend URL>`,
+`COOKIE_SAMESITE=none` and `TRUST_PROXY=1`. Browsers that block third-party
+cookies (Safari) need the API served from the same site; the simplest way on
+Netlify is a proxy rule in `frontend/public/_redirects`:
+
+```
+/api/*  https://your-backend.example.com/:splat  200
+```
+
+with `REACT_APP_API_URL=/api`, after which `COOKIE_SAMESITE` can stay `lax`.
+
+## Evaluating the AI
+
+```bash
+cd backend && npm run eval
+```
+
+Each of the 12 cases pairs a resolved incident whose fix depends on internal
+knowledge (a host, config key or tool) with a reworded recurrence in one of 8
+languages. The script reports retrieval accuracy, how often the analysis
+recovers the internal fix, and category accuracy — with and without the
+knowledge base. It needs 24 generation calls; progress is saved per case, so
+on the Gemini free tier (20 requests/day) it finishes on a second run.
 
 ## How the RAG pipeline works
 

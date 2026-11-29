@@ -9,12 +9,25 @@ import Dashboard from './pages/DashboardPage';
 import { useTheme } from './context/ThemeContext';
 import Sidebar from './layouts/Sidebar';
 import NetworkErrorBanner from './components/Networkerrorbanner';
+import LoginPage from './pages/LoginPage';
+import TeamPage from './pages/TeamPage';
+import { useAuth } from './context/AuthContext';
 
-type Screen = 'dashboard' | 'analyze' | 'list' | 'knowledge' | 'bulk';
+export type Screen = 'dashboard' | 'analyze' | 'list' | 'knowledge' | 'bulk' | 'team';
 
 function App() {
   const { theme, toggleTheme } = useTheme();
   const [screen, setScreen] = useState<Screen>('dashboard');
+  const { user, isLoading, isAdmin } = useAuth();
+
+  if (isLoading) {
+    return (
+      <p style={{ padding: '2rem', textAlign: 'center', color: '#64748b' }}>
+        Loading…
+      </p>
+    );
+  }
+  if (!user) return <LoginPage />;
 
   return (
     <div
@@ -76,6 +89,7 @@ function App() {
         {screen === 'list' && <TicketList />}
         {screen === 'knowledge' && <KnowledgeBase />}
         {screen === 'bulk' && <BulkAnalyze />}
+        {screen === 'team' && isAdmin && <TeamPage />}
       </div>
     </div>
   );

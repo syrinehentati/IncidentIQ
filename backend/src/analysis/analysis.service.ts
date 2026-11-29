@@ -15,7 +15,15 @@ export const SEVERITIES = ['low', 'medium', 'high', 'critical'] as const;
 /** At or above this similarity a past incident is treated as a recurrence. */
 export const RECURRENCE_THRESHOLD = 0.92;
 
+/** An assignment group the AI may route a ticket to. */
+export interface RoutingGroup {
+  name: string;
+  description: string;
+}
+
 export interface ModelAnalysis {
+  /** Name of the group best placed to resolve the ticket, when groups exist. */
+  suggested_group?: string | null;
   summary: string;
   detected_language: string;
   root_cause: string;
@@ -26,7 +34,7 @@ export interface ModelAnalysis {
 
 // Plain string literals rather than the SchemaType enum so the schema does not
 // depend on runtime values from the SDK (which tests mock out).
-const RESPONSE_SCHEMA = {
+const BASE_SCHEMA = {
   type: 'object',
   properties: {
     summary: { type: 'string' },
@@ -44,7 +52,24 @@ const RESPONSE_SCHEMA = {
     'category',
     'severity',
   ],
-} as unknown as ResponseSchema;
+};
+
+/** Adds a group choice, constrained to the real group names, when routing. */
+function responseSchema(groups: RoutingGroup[]): ResponseSchema {
+  if (groups.length === 0) return BASE_SCHEMA as unknown as ResponseSchema;
+  return {
+    ...BASE_SCHEMA,
+    properties: {
+      ...BASE_SCHEMA.properties,
+      suggested_group: {
+        type: 'string',
+        format: 'enum',
+        enum: groups.map((g) => g.name),
+      },
+    },
+    required: [...BASE_SCHEMA.required, 'suggested_group'],
+  } as unknown as ResponseSchema;
+}
 
 const MAX_ATTEMPTS = 2;
 
@@ -61,13 +86,14 @@ export class AnalysisService {
     logs: string[],
     temperature: number = 0.3,
     ticketId?: string,
+    groups: RoutingGroup[] = [],
   ) {
     const model = this.genAI.getGenerativeModel({
       model: process.env.GEMINI_MODEL || 'gemini-3-flash-preview',
       generationConfig: {
         temperature,
         responseMimeType: 'application/json',
-        responseSchema: RESPONSE_SCHEMA,
+        responseSchema: responseSchema(groups),
       },
     });
 
@@ -80,12 +106,13 @@ export class AnalysisService {
       ticketId,
     );
 
-    const prompt = this.buildPrompt(title, description, logs, similarTickets);
+    const prompt = this.buildPrompt(title, description, logs, similarTickets, groups);
+    const groupNames = groups.map((g) => g.name);
 
     let analysis: ModelAnalysis | null = null;
     for (let attempt = 1; attempt <= MAX_ATTEMPTS && !analysis; attempt++) {
       const result = await model.generateContent(prompt);
-      analysis = parseAnalysis(result.response.text());
+      analysis = parseAnalysis(result.response.text(), groupNames);
       if (!analysis) {
         this.logger.warn(`Malformed model response (attempt ${attempt})`);
       }
@@ -117,7 +144,16 @@ export class AnalysisService {
     description: string,
     logs: string[],
     similarTickets: Awaited<ReturnType<KnowledgeBaseService['findSimilar']>>,
+    groups: RoutingGroup[] = [],
   ): string {
+    const routing =
+      groups.length > 0
+        ? `
+ASSIGNMENT GROUPS (pick the one best placed to resolve this ticket):
+${groups.map((g) => `- ${g.name}: ${g.description || 'no description'}`).join('\n')}
+`
+        : '';
+
     const context =
       similarTickets.length > 0
         ? `
@@ -167,8 +203,12 @@ Fields to return:
 - root_cause: your best technical assessment
 - resolution: 3 to 5 concrete, step-by-step actions to fix this
 - category: the best-fitting category
-- severity: your own assessment based on business impact
-`;
+- severity: your own assessment based on business impact${
+      groups.length > 0
+        ? '\n- suggested_group: the assignment group that should own this ticket'
+        : ''
+    }
+${routing}`;
   }
 }
 
@@ -176,7 +216,10 @@ Fields to return:
  * Parses and validates the model output. Returns null when the output is not a
  * usable analysis, so the caller can retry.
  */
-export function parseAnalysis(text: string): ModelAnalysis | null {
+export function parseAnalysis(
+  text: string,
+  groupNames: string[] = [],
+): ModelAnalysis | null {
   const cleaned = text.replace(/```json/gi, '').replace(/```/g, '').trim();
   let raw: any;
   try {
@@ -202,6 +245,12 @@ export function parseAnalysis(text: string): ModelAnalysis | null {
   const severity = String(raw.severity ?? '').toLowerCase();
 
   return {
+    ...(groupNames.length > 0 && {
+      // An unknown group name is dropped rather than failing the analysis.
+      suggested_group: groupNames.includes(raw.suggested_group)
+        ? raw.suggested_group
+        : null,
+    }),
     summary: raw.summary.trim(),
     root_cause: raw.root_cause.trim(),
     resolution: raw.resolution.map((s: string) => s.trim()),

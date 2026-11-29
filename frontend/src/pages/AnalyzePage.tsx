@@ -2,6 +2,8 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useTicketAnalysis } from '../hooks/useTicketAnalysis';
 import { getAllTickets } from '../services/api';
 import AnalysisResult from '../components/analyze/AnalysisResult';
+import { useGroups } from '../hooks/useTeam';
+import { Group } from '../types';
 
 const inputStyle: React.CSSProperties = {
   width: '100%',
@@ -29,7 +31,9 @@ function AnalyzePage() {
     severity: 'medium',
     logs: '',
     temperature: 0.2,
+    assigned_group_id: '',
   });
+  const { groups } = useGroups();
 
   const [ticketIdError, setTicketIdError] = useState<string | null>(null);
   const [existingTicketIds, setExistingTicketIds] = useState<Set<string>>(
@@ -72,6 +76,7 @@ function AnalyzePage() {
   const handleSubmit = useCallback(() => {
     analyze({
       ...formData,
+      assigned_group_id: formData.assigned_group_id || undefined,
       logs: formData.logs
         .split('\n')
         .map((l) => l.trim())
@@ -138,6 +143,26 @@ function AnalyzePage() {
             <option value="medium">Medium</option>
             <option value="high">High</option>
             <option value="critical">Critical</option>
+          </select>
+        </div>
+        <div style={{ flex: 1 }}>
+          <label style={labelStyle} htmlFor="assignment-group">
+            Assignment group
+          </label>
+          <select
+            id="assignment-group"
+            style={inputStyle}
+            value={formData.assigned_group_id}
+            onChange={(e) =>
+              setFormData({ ...formData, assigned_group_id: e.target.value })
+            }
+          >
+            <option value="">Let AI route it</option>
+            {groups.map((g: Group) => (
+              <option key={g.id} value={g.id}>
+                {g.name}
+              </option>
+            ))}
           </select>
         </div>
       </div>

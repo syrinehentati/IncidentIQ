@@ -4,10 +4,12 @@ import {
   Database,
   FolderOpen,
   Brain,
+  Users,
+  LogOut,
 } from 'lucide-react';
 import { useTheme } from '../context/ThemeContext';
-
-type Screen = 'dashboard' | 'analyze' | 'list' | 'knowledge' | 'bulk';
+import { useAuth } from '../context/AuthContext';
+import type { Screen } from '../App';
 
 interface Props {
   current: Screen;
@@ -22,11 +24,18 @@ const items = [
   { key: 'bulk', label: 'Bulk Ops', icon: FolderOpen },
 ] as const;
 
+const adminItems = [{ key: 'team', label: 'Team', icon: Users }] as const;
+
 export default function Sidebar({ current, onChange }: Props) {
   const { theme } = useTheme();
+  const { user, isAdmin, signOut } = useAuth();
+  const visible = isAdmin ? [...items, ...adminItems] : items;
   return (
     <aside
       style={{
+        display: 'flex',
+        flexDirection: 'column',
+        boxSizing: 'border-box',
         width: 260,
         minWidth: 260,
         height: '100vh',
@@ -49,7 +58,7 @@ export default function Sidebar({ current, onChange }: Props) {
 
       {/* NAV ITEMS */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-        {items.map((item) => {
+        {visible.map((item) => {
           const Icon = item.icon;
           const active = current === item.key;
 
@@ -77,6 +86,47 @@ export default function Sidebar({ current, onChange }: Props) {
           );
         })}
       </div>
+
+      {/* SIGNED-IN USER */}
+      {user && (
+        <div
+          style={{
+            marginTop: 'auto',
+            paddingTop: 16,
+            borderTop: '1px solid #e5e7eb',
+            fontSize: 13,
+          }}
+        >
+          <div style={{ fontWeight: 600 }}>{user.name}</div>
+          <div style={{ color: '#64748b', margin: '2px 0 4px' }}>
+            {user.role === 'admin' ? 'Admin · all groups' : 'Agent'}
+          </div>
+          {user.role !== 'admin' && (
+            <div style={{ color: '#64748b', marginBottom: 8 }}>
+              {user.groups.length
+                ? user.groups.map((g) => g.name).join(', ')
+                : 'No groups yet'}
+            </div>
+          )}
+          <button
+            onClick={() => signOut()}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 8,
+              padding: '8px 10px',
+              border: '1px solid #e5e7eb',
+              borderRadius: 8,
+              background: 'transparent',
+              cursor: 'pointer',
+              color: '#334155',
+              fontSize: 13,
+            }}
+          >
+            <LogOut size={14} /> Sign out
+          </button>
+        </div>
+      )}
     </aside>
   );
 }

@@ -2,6 +2,7 @@ import { Ticket } from '../../types';
 import React, { useState } from 'react';
 import { Trash2 } from 'lucide-react';
 import { STATUS_META, statusOf } from './status';
+import { useDirectory, useGroups } from '../../hooks/useTeam';
 const severityColors: Record<string, string> = {
   low: '#22c55e',
   medium: '#f59e0b',
@@ -40,6 +41,8 @@ function TicketRow({
   isDeleting,
 }: Props) {
   const [confirming, setConfirming] = useState(false);
+  const { groupName } = useGroups();
+  const { personName } = useDirectory();
   return (
     <tr
       onClick={onSelect}
@@ -91,6 +94,22 @@ function TicketRow({
         >
           {STATUS_META[statusOf(ticket)].label}
         </span>
+      </td>
+
+      {/* owner */}
+      <td style={{ padding: '12px 10px', fontSize: 13 }}>
+        {ticket.assigned_group_id ? (
+          <>
+            <div style={{ whiteSpace: 'nowrap' }}>
+              {groupName(ticket.assigned_group_id) ?? '—'}
+            </div>
+            <div style={{ color: '#64748b', fontSize: 12 }}>
+              {personName(ticket.assignee_id) ?? 'unassigned'}
+            </div>
+          </>
+        ) : (
+          <span style={{ color: '#94a3b8' }}>Unrouted</span>
+        )}
       </td>
 
       {/* severity badge */}

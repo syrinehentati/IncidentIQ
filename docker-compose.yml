@@ -12,6 +12,10 @@ services:
     environment:
       DATABASE_URL: postgresql://postgres:postgres@db:5432/ticket_analyzer
       GEMINI_API_KEY: ${GEMINI_API_KEY}
+      JWT_SECRET: ${JWT_SECRET:-local-dev-secret-change-me-0123456789abcdef}
+      DEMO_MODE: ${DEMO_MODE:-true}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
     ports: ["3000:3000"]
     depends_on: [db]
 

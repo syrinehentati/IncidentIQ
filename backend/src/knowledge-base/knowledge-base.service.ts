@@ -65,6 +65,7 @@ export class KnowledgeBaseService {
     category: string;
     severity: string;
     detected_language: string;
+    verified_by?: string;
   }): Promise<KnowledgeBaseEntity> {
     const ticket_id = input.ticket_id.trim().toUpperCase();
     const existing = await this.kbRepository.findOne({ where: { ticket_id } });
@@ -74,6 +75,7 @@ export class KnowledgeBaseService {
       existing.category = input.category;
       existing.severity = input.severity;
       existing.verified = true;
+      existing.verified_by = input.verified_by ?? null;
       return this.kbRepository.save(existing);
     }
 

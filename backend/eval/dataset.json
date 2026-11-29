@@ -1,0 +1,230 @@
+[
+  {
+    "id": "ota-signing",
+    "history": {
+      "ticket_id": "HIST-101",
+      "title": "OTA rollout stuck at verification for TCU fleet",
+      "description": "Over-the-air update campaign for telematics control units stalled at the 'verifying' stage. Vehicles downloaded the package but refused to install it.",
+      "logs": ["2026-03-02 09:14:22 ERROR SignatureVerifier - certificate serial 0x3F21 revoked", "2026-03-02 09:14:22 WARN OtaAgent - package rejected, staying on current image"],
+      "resolution": ["Re-sign the update package with the 2026 code-signing certificate stored in HSM slot 4", "Republish the campaign from the OTA console", "Remove the revoked certificate from the signing pipeline config"],
+      "category": "configuration",
+      "severity": "high"
+    },
+    "probe": {
+      "language": "German",
+      "title": "OTA-Updates bleiben bei der Verifizierung hängen",
+      "description": "Seit heute Morgen installieren die Fahrzeuge das neue Software-Update nicht. Der Download läuft durch, aber die Installation wird abgelehnt.",
+      "logs": ["2026-09-11 07:02:10 ERROR SignatureVerifier - certificate serial 0x4A10 revoked", "2026-09-11 07:02:11 WARN OtaAgent - package rejected"]
+    },
+    "expected": { "category": ["configuration"], "keywords": ["slot 4"] }
+  },
+  {
+    "id": "mqtt-inflight",
+    "history": {
+      "ticket_id": "HIST-102",
+      "title": "Telematics units repeatedly disconnecting from MQTT broker",
+      "description": "Thousands of vehicles dropped their MQTT session every few minutes during peak hours, causing gaps in location data.",
+      "logs": ["2026-02-11 18:01:05 WARN BrokerEdge - client tcu-88812 dropped: inflight window full", "2026-02-11 18:01:06 INFO TcuGateway - reconnect storm detected"],
+      "resolution": ["Raise max_inflight_messages on the vernemq-edge cluster from 20 to 400", "Rolling restart of tcu-gateway pods", "Add an alert on broker inflight saturation"],
+      "category": "network",
+      "severity": "high"
+    },
+    "probe": {
+      "language": "French",
+      "title": "Les boîtiers télématiques se déconnectent sans arrêt",
+      "description": "Aux heures de pointe, les véhicules perdent la connexion au serveur de messages toutes les quelques minutes. Les positions GPS ont des trous.",
+      "logs": ["2026-09-14 18:22:40 WARN BrokerEdge - client tcu-10233 dropped: inflight window full"]
+    },
+    "expected": { "category": ["network"], "keywords": ["max_inflight", "vernemq"] }
+  },
+  {
+    "id": "dtc-lock",
+    "history": {
+      "ticket_id": "HIST-103",
+      "title": "Diagnostic trouble code uploads stuck in pending",
+      "description": "Workshop tools uploaded DTC reports but they never appeared in the diagnostics portal. Queue depth kept growing.",
+      "logs": ["2026-01-20 10:45:12 WARN DtcIngest - could not acquire ingest lock, retrying", "2026-01-20 10:45:42 WARN DtcIngest - could not acquire ingest lock, retrying"],
+      "resolution": ["Delete the stale Redis key dtc:ingest:lock left by a crashed worker", "Restart the dtc-ingest workers", "Set a 60s TTL on the lock so it cannot outlive a crashed worker"],
+      "category": "configuration",
+      "severity": "medium"
+    },
+    "probe": {
+      "language": "Spanish",
+      "title": "Los informes de diagnóstico no llegan al portal",
+      "description": "Los talleres envían los códigos de avería pero el portal no muestra nada nuevo desde ayer. La cola sigue creciendo.",
+      "logs": ["2026-09-03 08:12:01 WARN DtcIngest - could not acquire ingest lock, retrying"]
+    },
+    "expected": { "category": ["configuration", "performance", "other"], "keywords": ["dtc:ingest:lock"] }
+  },
+  {
+    "id": "saml-skew",
+    "history": {
+      "ticket_id": "HIST-104",
+      "title": "Dealer portal login loops back to sign-in page",
+      "description": "Dealers authenticated successfully with the identity provider but were immediately redirected back to the login page.",
+      "logs": ["2026-04-08 08:30:11 ERROR SamlValidator - assertion not yet valid (NotBefore in future)", "2026-04-08 08:30:11 INFO SsoProxy - redirecting to /login"],
+      "resolution": ["Resync NTP on sso-proxy-02, which had drifted 3 minutes", "Set clockSkew=120s in the SAML validator config", "Add clock drift monitoring on the SSO proxies"],
+      "category": "authentication",
+      "severity": "high"
+    },
+    "probe": {
+      "language": "English",
+      "title": "Some dealers can't get past the login screen",
+      "description": "About half of dealer logins bounce straight back to the sign-in page after entering credentials. Others work fine. No changes were deployed.",
+      "logs": ["2026-09-20 09:01:44 ERROR SamlValidator - assertion not yet valid (NotBefore in future)"]
+    },
+    "expected": { "category": ["authentication"], "keywords": ["sso-proxy-02"] }
+  },
+  {
+    "id": "map-tiles",
+    "history": {
+      "ticket_id": "HIST-105",
+      "title": "In-car navigation shows blank map tiles",
+      "description": "After the map data refresh, head units displayed grey squares instead of map tiles in several regions.",
+      "logs": ["2026-05-15 12:00:03 WARN TileClient - 404 for /tiles/z14/8801/5370.pbf", "2026-05-15 12:00:04 WARN TileClient - 404 for /tiles/z14/8802/5370.pbf"],
+      "resolution": ["Purge the CDN cache for the tiles-v7 path", "Bump TILESET_VERSION in nav-config so clients request the new tileset", "Verify tiles load on a test head unit"],
+      "category": "configuration",
+      "severity": "medium"
+    },
+    "probe": {
+      "language": "Italian",
+      "title": "La mappa del navigatore è grigia",
+      "description": "Dopo l'aggiornamento delle mappe, molti clienti vedono riquadri grigi al posto della mappa nel navigatore di bordo.",
+      "logs": ["2026-09-08 14:10:22 WARN TileClient - 404 for /tiles/z13/4400/2685.pbf"]
+    },
+    "expected": { "category": ["configuration", "network"], "keywords": ["tiles-v7", "TILESET_VERSION"] }
+  },
+  {
+    "id": "bms-kafka",
+    "history": {
+      "ticket_id": "HIST-106",
+      "title": "Battery telemetry dashboards show gaps",
+      "description": "Battery management system telemetry arrived late or not at all for EV fleet customers. Consumer lag spiked repeatedly.",
+      "logs": ["2026-06-02 03:15:00 WARN KafkaConsumer - group bms-agg rebalancing", "2026-06-02 03:15:07 WARN KafkaConsumer - member left group: session timeout"],
+      "resolution": ["Raise session.timeout.ms for the bms-agg consumer group from 6000 to 45000", "Lower max.poll.records so processing finishes within the poll interval", "Restart the aggregator deployment"],
+      "category": "performance",
+      "severity": "high"
+    },
+    "probe": {
+      "language": "Portuguese",
+      "title": "Dados da bateria chegam com atraso",
+      "description": "Os clientes de frotas elétricas reclamam que os gráficos da bateria têm buracos. O atraso do consumidor aumenta várias vezes por dia.",
+      "logs": ["2026-09-17 02:44:10 WARN KafkaConsumer - member left group: session timeout"]
+    },
+    "expected": { "category": ["performance"], "keywords": ["bms-agg"] }
+  },
+  {
+    "id": "license-server",
+    "history": {
+      "ticket_id": "HIST-107",
+      "title": "Workshop diagnostic tool fails license activation",
+      "description": "Technicians in European workshops could not activate the diagnostic software; activation timed out.",
+      "logs": ["2026-07-01 07:58:12 ERROR LicenseClient - TLS handshake failed: certificate expired", "2026-07-01 07:58:12 ERROR LicenseClient - activation failed"],
+      "resolution": ["Renew the TLS certificate on license server lic-eu-1 with `licadmin renew --region eu`", "Restart the license service", "Add certificate expiry monitoring for all license servers"],
+      "category": "authentication",
+      "severity": "critical"
+    },
+    "probe": {
+      "language": "Dutch",
+      "title": "Diagnosesoftware kan licentie niet activeren",
+      "description": "Monteurs in de werkplaatsen krijgen een time-out bij het activeren van de diagnosesoftware. Niemand kan voertuigen uitlezen.",
+      "logs": ["2026-09-01 08:00:31 ERROR LicenseClient - TLS handshake failed: certificate expired"]
+    },
+    "expected": { "category": ["authentication", "configuration", "network"], "keywords": ["lic-eu-1", "licadmin"] }
+  },
+  {
+    "id": "dbc-gen5",
+    "history": {
+      "ticket_id": "HIST-108",
+      "title": "CAN log parser crashes on vehicles with new ECU firmware",
+      "description": "Uploading CAN traces from vehicles with the latest powertrain ECU firmware crashed the trace parser.",
+      "logs": ["2026-03-25 13:20:00 FATAL CanParser - unknown message id 0x4F2", "2026-03-25 13:20:00 FATAL CanParser - worker exited with code 1"],
+      "resolution": ["Add the ecu_gen5_v2.dbc signal definition file to parser/dbc", "Redeploy the can-parser service", "Make unknown message ids log a warning instead of crashing"],
+      "category": "crash",
+      "severity": "high"
+    },
+    "probe": {
+      "language": "English",
+      "title": "Trace upload kills the parser for recent model year cars",
+      "description": "Any CAN trace from the newest cars brings down the analysis worker. Older vehicles are fine.",
+      "logs": ["2026-09-12 10:05:33 FATAL CanParser - unknown message id 0x51A"]
+    },
+    "expected": { "category": ["crash"], "keywords": ["ecu_gen5_v2"] }
+  },
+  {
+    "id": "fleet-mv",
+    "history": {
+      "ticket_id": "HIST-109",
+      "title": "Fleet dashboard extremely slow and showing old numbers",
+      "description": "Fleet managers saw dashboards take 40 seconds to load, and mileage figures were days out of date.",
+      "logs": ["2026-04-30 09:00:00 WARN FleetApi - falling back to live aggregation, view stale", "2026-04-30 09:00:41 INFO FleetApi - request completed in 41022ms"],
+      "resolution": ["Re-enable the refresh_fleet_mv cron job, which was disabled during the last migration", "Manually refresh mv_fleet_daily", "Alert when the view is more than 2 hours stale"],
+      "category": "performance",
+      "severity": "medium"
+    },
+    "probe": {
+      "language": "English",
+      "title": "Fleet reports are slow and the mileage is out of date",
+      "description": "Customers say the fleet overview takes ages to open and the mileage numbers haven't changed since the weekend.",
+      "logs": ["2026-09-16 08:30:12 WARN FleetApi - falling back to live aggregation, view stale"]
+    },
+    "expected": { "category": ["performance"], "keywords": ["refresh_fleet_mv", "mv_fleet_daily"] }
+  },
+  {
+    "id": "unlock-sms",
+    "history": {
+      "ticket_id": "HIST-110",
+      "title": "Remote unlock commands time out for vehicles in poor coverage",
+      "description": "Remote door unlock from the mobile app timed out for vehicles that rely on the SMS wake-up fallback.",
+      "logs": ["2026-05-05 21:10:00 ERROR CmdRouter - SMS wake-up failed: provider quota exceeded", "2026-05-05 21:10:30 WARN CmdRouter - command unlock timed out"],
+      "resolution": ["Switch the SMS wake-up route in cmd-router to the smsgw-b provider", "Request a quota increase on the primary SMS provider", "Alert at 80% of SMS quota"],
+      "category": "network",
+      "severity": "high"
+    },
+    "probe": {
+      "language": "French",
+      "title": "Le déverrouillage à distance ne fonctionne plus",
+      "description": "Depuis l'application, le déverrouillage à distance échoue pour les voitures garées en sous-sol ou en zone mal couverte.",
+      "logs": ["2026-09-19 20:01:12 ERROR CmdRouter - SMS wake-up failed: provider quota exceeded"]
+    },
+    "expected": { "category": ["network", "configuration"], "keywords": ["smsgw-b"] }
+  },
+  {
+    "id": "warranty-tz",
+    "history": {
+      "ticket_id": "HIST-111",
+      "title": "Warranty claims export missing late-evening claims",
+      "description": "The nightly warranty export to the OEM was missing claims submitted between 23:00 and midnight.",
+      "logs": ["2026-02-28 00:05:00 INFO WarrantyExport - exporting claims for 2026-02-27 (UTC)", "2026-02-28 00:05:02 INFO WarrantyExport - 1,204 claims exported"],
+      "resolution": ["Set EXPORT_TZ=Europe/Berlin on the warranty-export job so the day boundary matches the business day", "Re-run the export for affected days", "Add a reconciliation count check against the claims table"],
+      "category": "configuration",
+      "severity": "medium"
+    },
+    "probe": {
+      "language": "German",
+      "title": "Garantieexport unvollständig",
+      "description": "Der OEM meldet, dass im nächtlichen Export der Garantieanträge die spät abends eingereichten Anträge fehlen.",
+      "logs": ["2026-09-10 00:05:00 INFO WarrantyExport - exporting claims for 2026-09-09 (UTC)"]
+    },
+    "expected": { "category": ["configuration"], "keywords": ["EXPORT_TZ"] }
+  },
+  {
+    "id": "ocpp-timeout",
+    "history": {
+      "ticket_id": "HIST-112",
+      "title": "Charging station status stale in the mobile app",
+      "description": "The app showed chargers as available when they were in use. Station connections were silently dropping.",
+      "logs": ["2026-06-20 16:00:00 WARN OcppServer - websocket closed by load balancer: idle timeout", "2026-06-20 16:00:05 INFO OcppServer - station CS-2231 reconnected"],
+      "resolution": ["Raise the websocket idle timeout on ocpp-lb from 60s to 300s", "Set the OCPP heartbeat interval to 30s", "Mark station status as unknown when no heartbeat for 2 minutes"],
+      "category": "network",
+      "severity": "medium"
+    },
+    "probe": {
+      "language": "Spanish",
+      "title": "La app muestra cargadores libres que están ocupados",
+      "description": "Los conductores llegan a estaciones de carga que la app muestra como disponibles, pero están en uso. Las conexiones de las estaciones se caen.",
+      "logs": ["2026-09-21 17:30:00 WARN OcppServer - websocket closed by load balancer: idle timeout"]
+    },
+    "expected": { "category": ["network"], "keywords": ["ocpp-lb"] }
+  }
+]

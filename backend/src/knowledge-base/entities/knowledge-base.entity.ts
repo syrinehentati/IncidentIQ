@@ -44,6 +44,10 @@ export class KnowledgeBaseEntity {
   @Column({ type: 'boolean', default: false })
     verified!: boolean;
 
+  /** Name of the engineer who confirmed the fix. */
+  @Column({ type: 'varchar', nullable: true })
+    verified_by!: string | null;
+
   @CreateDateColumn()
     created_at!: Date;
 }

@@ -80,6 +80,15 @@ function AnalysisResult({ analysis, ticketData }: Props) {
         <span className={styles.badge} style={{ backgroundColor: '#34495e' }}>
           {analysis.detected_language}
         </span>
+        {analysis.suggested_group && (
+          <span
+            className={styles.badge}
+            style={{ backgroundColor: '#1e3a8a' }}
+            title="The assignment group the AI suggested for this ticket"
+          >
+            AI ROUTING: {analysis.suggested_group}
+          </span>
+        )}
       </div>
 
       {/* recurring incident */}

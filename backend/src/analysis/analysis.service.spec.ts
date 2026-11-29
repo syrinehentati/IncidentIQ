@@ -172,6 +172,19 @@ describe('AnalysisService', () => {
     expect(result.category).toBe('authentication');
   });
 
+  it('shows the model the assignment groups and constrains its choice', async () => {
+    geminiReturns({ ...validAnalysis, suggested_group: 'Identity' });
+
+    const result = await service.analyzeTicket('t', 'd', [], 0.2, undefined, [
+      { name: 'Identity', description: 'logins and SSO' },
+      { name: 'Connectivity', description: 'MQTT and SMS' },
+    ]);
+
+    const prompt: string = mockGenerateContent.mock.calls[0][0];
+    expect(prompt).toContain('- Identity: logins and SSO');
+    expect(result.suggested_group).toBe('Identity');
+  });
+
   it('labels verified and AI-suggested past fixes differently in the prompt', async () => {
     kb.findSimilar.mockResolvedValue([
       {
@@ -224,5 +237,37 @@ describe('parseAnalysis', () => {
     );
     expect(r?.category).toBe('network');
     expect(r?.severity).toBe('high');
+  });
+});
+
+describe('AI group routing', () => {
+  const base = {
+    summary: 's',
+    detected_language: 'en',
+    root_cause: 'r',
+    resolution: ['a'],
+    category: 'network',
+    severity: 'low',
+  };
+
+  it('keeps a suggested group that exists', () => {
+    const r = parseAnalysis(JSON.stringify({ ...base, suggested_group: 'Identity' }), [
+      'Identity',
+      'Connectivity',
+    ]);
+    expect(r?.suggested_group).toBe('Identity');
+  });
+
+  it('drops an invented group name instead of failing the analysis', () => {
+    const r = parseAnalysis(JSON.stringify({ ...base, suggested_group: 'Made Up Team' }), [
+      'Identity',
+    ]);
+    expect(r).not.toBeNull();
+    expect(r?.suggested_group).toBeNull();
+  });
+
+  it('omits the field entirely when no groups are configured', () => {
+    const r = parseAnalysis(JSON.stringify({ ...base, suggested_group: 'Identity' }));
+    expect(r).not.toHaveProperty('suggested_group');
   });
 });

@@ -58,4 +58,21 @@ export class TicketEntity {
 
   @Column({ type: 'timestamp', nullable: true })
     resolved_at!: Date | null;
+
+  /** The team that owns the ticket; its members can see and work on it. */
+  @Column({ type: 'uuid', nullable: true })
+    assigned_group_id!: string | null;
+
+  /** The group the AI suggested, kept to measure routing accuracy. */
+  @Column({ type: 'uuid', nullable: true })
+    suggested_group_id!: string | null;
+
+  @Column({ type: 'uuid', nullable: true })
+    assignee_id!: string | null;
+
+  @Column({ type: 'uuid', nullable: true })
+    created_by_id!: string | null;
+
+  @Column({ type: 'uuid', nullable: true })
+    resolved_by_id!: string | null;
 }

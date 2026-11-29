@@ -1,4 +1,6 @@
 export interface TicketFormData {
+  /** Leave empty to let the AI route the ticket. */
+  assigned_group_id?: string | null;
   ticket_id: string;
   title: string;
   description: string;
@@ -18,6 +20,8 @@ export interface SimilarIncident {
 }
 
 export interface TicketAnalysis {
+  /** Name of the group the AI suggested, when groups exist. */
+  suggested_group?: string | null;
   summary: string;
   detected_language: string;
   root_cause: string;
@@ -44,6 +48,11 @@ export interface Ticket extends TicketFormData {
   verified_resolution?: string[] | null;
   verified_root_cause?: string | null;
   resolved_at?: string | null;
+  assigned_group_id?: string | null;
+  suggested_group_id?: string | null;
+  assignee_id?: string | null;
+  created_by_id?: string | null;
+  resolved_by_id?: string | null;
 }
 
 export interface ResolveTicketPayload {
@@ -65,6 +74,7 @@ export interface KnowledgeBaseEntry {
   detected_language: string;
   /** confirmed by an engineer resolving the ticket, vs. saved from AI output */
   verified: boolean;
+  verified_by?: string | null;
   created_at: string;
 }
 
@@ -77,4 +87,45 @@ export interface AddToKnowledgeBasePayload {
   category: string;
   severity: string;
   detected_language: string;
+}
+// ─── accounts ────────────────────────────────────────────────────────────────
+
+export type Role = 'admin' | 'agent';
+
+export interface Group {
+  id: string;
+  name: string;
+  description: string;
+}
+
+export interface User {
+  id: string;
+  email: string;
+  name: string;
+  role: Role;
+  groups: { id: string; name: string }[];
+  created_at: string;
+}
+
+/** Public view of a colleague, used to pick an assignee. */
+export interface DirectoryUser {
+  id: string;
+  name: string;
+  group_ids: string[];
+}
+
+export interface DemoPersona {
+  key: string;
+  name: string;
+  role: Role;
+  groups: string[];
+  blurb: string;
+}
+
+export interface CreateUserPayload {
+  email: string;
+  name: string;
+  password: string;
+  role: Role;
+  group_ids: string[];
 }

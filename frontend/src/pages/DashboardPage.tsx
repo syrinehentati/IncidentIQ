@@ -66,7 +66,21 @@ export default function DashboardPage() {
       ? `${Math.round((accepted / withOutcome.length) * 100)}%`
       : '—';
 
+    // Routing accuracy: of resolved tickets the AI routed, how many stayed in
+    // the group it picked (i.e. nobody had to reassign them).
+    const routed = tickets.filter(
+      (t: Ticket) => t.status === 'resolved' && t.suggested_group_id
+    );
+    const routedRight = routed.filter(
+      (t: Ticket) => t.assigned_group_id === t.suggested_group_id
+    ).length;
+    const routing = routed.length
+      ? `${Math.round((routedRight / routed.length) * 100)}%`
+      : '—';
+
     return {
+      routing,
+      routedCount: routed.length,
       total,
       critical,
       topCategory,
@@ -104,6 +118,15 @@ if (isLoading) return (
           label="Verified Fixes"
           value={kbVerified}
           hint={`of ${kbCount} knowledge base entries`}
+        />
+        <Badge
+          label="AI Routing Accuracy"
+          value={stats.routing}
+          hint={
+            stats.routedCount
+              ? `kept in the AI's group, of ${stats.routedCount} resolved`
+              : 'resolve AI-routed tickets to measure'
+          }
         />
         <Badge label="Top Category" value={stats.topCategory} />
       </div>
