@@ -19,16 +19,19 @@ export class TicketsService {
     });
   }
 
-  findOne(id: string): Promise<TicketEntity | null> {
-    return this.ticketRepository.findOne({
-      where: { ticket_id: id },
+  async findOne(id: string): Promise<TicketEntity> {
+    const ticket = await this.ticketRepository.findOne({
+      where: { ticket_id: normaliseId(id) },
     });
+    if (!ticket) throw new NotFoundException(`Ticket ${id} not found`);
+    return ticket;
   }
 
   async createAndAnalyze(dto: CreateTicketDto): Promise<TicketEntity> {
-    // check for duplicate
+    const ticket_id = normaliseId(dto.ticket_id);
+
     const existing = await this.ticketRepository.findOne({
-      where: { ticket_id: dto.ticket_id.trim().toUpperCase() },
+      where: { ticket_id },
     });
     if (existing) return existing;
 
@@ -36,11 +39,13 @@ export class TicketsService {
       dto.title,
       dto.description,
       dto.logs,
-      dto.temperature
+      dto.temperature,
+      ticket_id
     );
 
     const ticket = this.ticketRepository.create({
       ...dto,
+      ticket_id,
       analysis,
     });
 
@@ -64,7 +69,8 @@ export class TicketsService {
 
     const results: TicketEntity[] = [];
 
-    for (const ticket of mockTickets) {
+    for (const input of mockTickets) {
+      const ticket = { ...input, ticket_id: normaliseId(input.ticket_id) };
       const existing = await this.ticketRepository.findOne({
         where: { ticket_id: ticket.ticket_id },
       });
@@ -76,7 +82,9 @@ export class TicketsService {
       const analysis = await this.analysisService.analyzeTicket(
         ticket.title,
         ticket.description,
-        ticket.logs
+        ticket.logs,
+        ticket.temperature,
+        ticket.ticket_id
       );
 
       const entity = this.ticketRepository.create({ ...ticket, analysis });
@@ -91,7 +99,7 @@ export class TicketsService {
 
 
      async remove(id: string): Promise<{ deleted: boolean }> {
-    const normalised = id.trim().toUpperCase();
+    const normalised = normaliseId(id);
 
     let result = await this.ticketRepository.delete({ ticket_id: normalised });
 
@@ -105,4 +113,8 @@ export class TicketsService {
     }
     return { deleted: true };
   }
+}
+
+function normaliseId(id: string): string {
+  return id.trim().toUpperCase();
 }

@@ -82,6 +82,28 @@ function AnalysisResult({ analysis, ticketData }: Props) {
         </span>
       </div>
 
+      {/* recurring incident */}
+      {analysis.recurring_incident && (
+        <div
+          role="status"
+          style={{
+            margin: '0 0 1rem',
+            padding: '10px 12px',
+            borderRadius: '6px',
+            border: '1px solid #f5c26b',
+            backgroundColor: '#fff6e5',
+            color: '#7a4b00',
+            fontSize: '13px',
+          }}
+        >
+          <strong>Recurring incident.</strong> This looks like{' '}
+          <strong>{analysis.recurring_incident.ticket_id}</strong> (
+          {analysis.recurring_incident.title},{' '}
+          {analysis.recurring_incident.similarity}% similar). The suggested
+          fix reuses its proven resolution; consider a permanent fix.
+        </div>
+      )}
+
       {/* summary */}
       <div className={styles.section}>
         <h3 className={styles.sectionTitle}>Summary</h3>

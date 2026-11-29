@@ -96,7 +96,7 @@ describe('KnowledgeBaseService', () => {
       expect(await service.findSimilar('t', 'd', [], 2, 0)).toHaveLength(2);
     });
 
-    it('excludes near-identical entries as unhelpful context', async () => {
+    it('keeps near-identical entries, since they signal a recurring incident', async () => {
       repo.find.mockResolvedValue([
         entry('duplicate', [1, 0]),
         entry('related', [0.8, 0.6]),
@@ -104,7 +104,21 @@ describe('KnowledgeBaseService', () => {
       embeddings.generateEmbedding.mockResolvedValue([1, 0]);
 
       const results = await service.findSimilar('t', 'd', [], 3, 0);
-      expect(results.map((r) => r.entry.ticket_id)).toEqual(['related']);
+      expect(results.map((r) => r.entry.ticket_id)).toEqual([
+        'duplicate',
+        'related',
+      ]);
+    });
+
+    it('never matches the ticket being analyzed against itself', async () => {
+      repo.find.mockResolvedValue([
+        entry('TKT-1', [1, 0]),
+        entry('TKT-2', [0.8, 0.6]),
+      ]);
+      embeddings.generateEmbedding.mockResolvedValue([1, 0]);
+
+      const results = await service.findSimilar('t', 'd', [], 3, 0, ' tkt-1 ');
+      expect(results.map((r) => r.entry.ticket_id)).toEqual(['TKT-2']);
     });
   });
 

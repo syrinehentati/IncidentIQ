@@ -117,12 +117,18 @@ npm install
 cp .env.example .env
 # fill in your values:
 # GEMINI_API_KEY=your_key
-# DATABASE_HOST=localhost
-# DATABASE_PORT=5432
-# DATABASE_USER=postgres
-# DATABASE_PASSWORD=your_password
-# DATABASE_NAME=ticket_analyzer
+# DATABASE_URL=postgresql://postgres:your_password@localhost:5432/ticket_analyzer
+# GEMINI_MODEL=gemini-3-flash-preview   (optional)
 npm run start:dev
+```
+
+The schema is managed by migrations, which run automatically on startup. They
+also upgrade databases created by older versions of the app.
+
+Or run the backend and Postgres together with Docker:
+
+```bash
+GEMINI_API_KEY=your_key docker compose up
 ```
 
 ### Frontend
@@ -147,6 +153,7 @@ npm start
 | `GET`  | `/tickets/:id`          | Get ticket by ID                  |
 | `POST` | `/tickets`              | Analyze and store a single ticket |
 | `POST` | `/tickets/bulk-analyze` | Bulk analyze multiple tickets     |
+| `DELETE` | `/tickets/:id`        | Delete a ticket                   |
 
 ### Analysis
 
@@ -161,19 +168,24 @@ npm start
 | `GET`  | `/knowledge-base`       | Get all knowledge base entries              |
 | `GET`  | `/knowledge-base/count` | Get total entry count                       |
 | `POST` | `/knowledge-base`       | Add a resolved ticket to the knowledge base |
+| `DELETE` | `/knowledge-base/:ticket_id` | Remove a knowledge base entry          |
 
 ---
 
 ## How the RAG pipeline works
 
-1. When a ticket is resolved and added to the knowledge base its text
-   is converted to a 768-dimensional vector using Gemini's embedding API
-2. When a new ticket arrives its text is also embedded
+1. When a ticket is resolved and added to the knowledge base, its text
+   is converted to a vector using Gemini's embedding API
+2. When a new ticket arrives, its text is also embedded
 3. Cosine similarity is calculated against every stored embedding
-4. The top 3 most similar past incidents are retrieved
-5. Those incidents are injected into the Gemini prompt as context
-6. The model returns analysis informed by both its training and your
-   specific historical data
+4. The top 3 past incidents above 60% similarity are retrieved (the ticket
+   itself is never matched against its own entry)
+5. Matches above 92% are flagged as a **recurring incident**: the analysis
+   reuses the proven fix and suggests addressing why it keeps coming back
+6. Those incidents are injected into the Gemini prompt as context, with the
+   ticket content clearly delimited as untrusted input
+7. Gemini returns JSON constrained by a response schema, which the backend
+   validates (retrying once on malformed output) before storing it
 
 This means the system gets smarter the more incidents you resolve.
 

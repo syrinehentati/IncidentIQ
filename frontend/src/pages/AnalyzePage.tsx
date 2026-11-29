@@ -49,7 +49,9 @@ function AnalyzePage() {
     // fetch existing ticket ids on mount
     getAllTickets()
       .then((tickets) => {
-        setExistingTicketIds(new Set(tickets.map((t) => t.ticket_id)));
+        setExistingTicketIds(
+          new Set(tickets.map((t) => t.ticket_id.trim().toUpperCase()))
+        );
       })
       .catch(() => {});
   }, []);
@@ -99,7 +101,9 @@ function AnalyzePage() {
             onKeyDown={(e) => {
               if (e.key === 'Enter') {
                 e.preventDefault();
-                if (existingTicketIds.has(formData.ticket_id)) {
+                if (
+                  existingTicketIds.has(formData.ticket_id.trim().toUpperCase())
+                ) {
                   setTicketIdError('Ticket ID already exists');
                   return; // do not move to next field
                 }

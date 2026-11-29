@@ -19,10 +19,10 @@ export class KnowledgeBaseEntity {
   @Column({ type: 'text' })
     description!: string;
 
-  @Column({ type: 'simple-array' })
+  @Column({ type: 'jsonb', default: () => "'[]'" })
     logs!: string[];
 
-  @Column({ type: 'simple-array' })
+  @Column({ type: 'jsonb', default: () => "'[]'" })
     resolution!: string[];
 
   @Column()

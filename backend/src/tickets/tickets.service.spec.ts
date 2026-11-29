@@ -62,10 +62,30 @@ describe('TicketsService', () => {
         'Login fails',
         'users blocked',
         ['ERR 401'],
-        undefined
+        undefined,
+        'T-2'
       );
       expect(result.analysis).toEqual({ summary: 'auth issue' });
       expect(repo.save).toHaveBeenCalled();
+    });
+  });
+
+  it('normalises the ticket id before checking and saving', async () => {
+    repo.findOne.mockResolvedValue(null);
+    analysis.analyzeTicket.mockResolvedValue({ summary: 's' });
+
+    const result: any = await service.createAndAnalyze(dto(' tkt-7 ') as any);
+
+    expect(repo.findOne).toHaveBeenCalledWith({
+      where: { ticket_id: 'TKT-7' },
+    });
+    expect(result.ticket_id).toBe('TKT-7');
+  });
+
+  describe('findOne', () => {
+    it('throws NotFound for an unknown ticket', async () => {
+      repo.findOne.mockResolvedValue(null);
+      await expect(service.findOne('nope')).rejects.toThrow(NotFoundException);
     });
   });
 

@@ -11,6 +11,8 @@ export interface SimilarIncident {
   title: string;
   similarity: number;
   category: string;
+  /** true when the match is close enough to be the same issue recurring */
+  recurring?: boolean;
 }
 
 export interface TicketAnalysis {
@@ -20,8 +22,8 @@ export interface TicketAnalysis {
   resolution: string[];
   category: string;
   severity: string;
-  similar_incidents_used: string[];
   similar_tickets: SimilarIncident[];
+  recurring_incident?: SimilarIncident | null;
 }
 export interface Ticket extends TicketFormData {
   analysis?: TicketAnalysis;

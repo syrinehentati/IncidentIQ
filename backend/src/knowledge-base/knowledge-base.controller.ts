@@ -27,10 +27,11 @@ export class KnowledgeBaseController {
   }
 
   @Get('count')
-  getCount() {
-    return { count: this.knowledgeBaseService.getCount() };
+  async getCount() {
+    return { count: await this.knowledgeBaseService.getCount() };
   }
-    @Delete(':ticket_id')
+
+  @Delete(':ticket_id')
   remove(@Param('ticket_id') ticket_id: string) {
     return this.knowledgeBaseService.remove(ticket_id);
   }

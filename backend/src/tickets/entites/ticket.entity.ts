@@ -19,7 +19,7 @@ export class TicketEntity {
   @Column()
     severity!: string;
 
-  @Column({ type: 'simple-array' })
+  @Column({ type: 'jsonb', default: () => "'[]'" })
     logs!: string[];
 
   @Column({ type: 'jsonb', nullable: true })

@@ -57,9 +57,15 @@ export class KnowledgeBaseService {
     logs: string[],
     topK: number = 3,
     threshold: number = 0.6,
-    maxSimilarity: number = 0.98
+    excludeTicketId?: string
   ) {
-    const entries = await this.kbRepository.find();
+    // Near-identical matches are kept on purpose: they signal a recurring
+    // incident. Only the ticket being analyzed is excluded, so it never
+    // matches itself.
+    const excluded = excludeTicketId?.trim().toUpperCase();
+    const entries = (await this.kbRepository.find()).filter(
+      (e) => !excluded || e.ticket_id.trim().toUpperCase() !== excluded
+    );
     if (entries.length === 0) return [];
 
     const text = this.embeddingService.prepareTicketText(
@@ -78,7 +84,7 @@ export class KnowledgeBaseService {
     }));
 
     return similarities
-      .filter((s) => s.similarity >= threshold && s.similarity < maxSimilarity)
+      .filter((s) => s.similarity >= threshold)
       .sort((a, b) => b.similarity - a.similarity)
       .slice(0, topK);
   }
