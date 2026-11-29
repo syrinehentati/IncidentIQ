@@ -1,16 +1,24 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { AnalysisService } from '../analysis/analysis.service';
 import { CreateTicketDto } from './dto/create-ticket.dto';
-import { TicketEntity } from './entites/ticket.entity';
+import { ResolutionOutcome, TicketEntity } from './entites/ticket.entity';
+import { ResolveTicketDto } from './dto/resolve-ticket.dto';
+import { KnowledgeBaseService } from '../knowledge-base/knowledge-base.service';
+import type { ModelAnalysis } from '../analysis/analysis.service';
 
 @Injectable()
 export class TicketsService {
   constructor(
     @InjectRepository(TicketEntity)
     private ticketRepository: Repository<TicketEntity>,
-    private readonly analysisService: AnalysisService
+    private readonly analysisService: AnalysisService,
+    private readonly knowledgeBaseService: KnowledgeBaseService
   ) {}
 
   findAll(): Promise<TicketEntity[]> {
@@ -98,6 +106,60 @@ export class TicketsService {
   }
 
 
+  async updateStatus(
+    id: string,
+    status: 'open' | 'in_progress'
+  ): Promise<TicketEntity> {
+    const ticket = await this.findOne(id);
+    ticket.status = status;
+    // Reopening clears the resolution; any verified KB entry stays, since that
+    // fix did work at the time.
+    ticket.resolution_outcome = null;
+    ticket.verified_resolution = null;
+    ticket.verified_root_cause = null;
+    ticket.resolved_at = null;
+    return this.ticketRepository.save(ticket);
+  }
+
+  /**
+   * Closes the loop: records the fix that actually worked and whether the AI's
+   * suggestion was right, and feeds the verified fix into the knowledge base.
+   */
+  async resolve(id: string, dto: ResolveTicketDto): Promise<TicketEntity> {
+    const ticket = await this.findOne(id);
+    const analysis = (ticket.analysis ?? null) as Partial<ModelAnalysis> | null;
+
+    const resolution = dto.resolution.map((s) => s.trim()).filter(Boolean);
+    if (resolution.length === 0) {
+      throw new BadRequestException('resolution must contain at least one step');
+    }
+
+    ticket.status = 'resolved';
+    ticket.verified_resolution = resolution;
+    ticket.verified_root_cause =
+      dto.root_cause?.trim() || analysis?.root_cause || null;
+    ticket.resolution_outcome =
+      dto.outcome ?? inferOutcome(analysis?.resolution, resolution);
+    ticket.resolved_at = new Date();
+
+    const saved = await this.ticketRepository.save(ticket);
+
+    if (dto.add_to_knowledge_base !== false) {
+      await this.knowledgeBaseService.saveVerified({
+        ticket_id: ticket.ticket_id,
+        title: ticket.title,
+        description: ticket.description,
+        logs: ticket.logs,
+        resolution,
+        category: dto.category ?? analysis?.category ?? 'other',
+        severity: analysis?.severity ?? ticket.severity,
+        detected_language: analysis?.detected_language ?? 'unknown',
+      });
+    }
+
+    return saved;
+  }
+
      async remove(id: string): Promise<{ deleted: boolean }> {
     const normalised = normaliseId(id);
 
@@ -117,4 +179,19 @@ export class TicketsService {
 
 function normaliseId(id: string): string {
   return id.trim().toUpperCase();
+}
+
+/** Same steps as the AI suggested (ignoring case and whitespace) = accepted. */
+export function inferOutcome(
+  suggested: string[] | undefined,
+  actual: string[]
+): ResolutionOutcome {
+  if (!suggested?.length) return 'edited';
+  const norm = (xs: string[]) =>
+    xs.map((x) => x.trim().toLowerCase().replace(/\s+/g, ' '));
+  const a = norm(suggested);
+  const b = norm(actual);
+  return a.length === b.length && a.every((x, i) => x === b[i])
+    ? 'accepted'
+    : 'edited';
 }

@@ -90,6 +90,7 @@ describe('AnalysisService', () => {
         title: 'Token expiry bug',
         similarity: 87,
         category: 'authentication',
+        verified: false,
         recurring: false,
       },
     ]);
@@ -169,6 +170,27 @@ describe('AnalysisService', () => {
     const result = await service.analyzeTicket('t', 'd', []);
     expect(mockGenerateContent).toHaveBeenCalledTimes(2);
     expect(result.category).toBe('authentication');
+  });
+
+  it('labels verified and AI-suggested past fixes differently in the prompt', async () => {
+    kb.findSimilar.mockResolvedValue([
+      {
+        similarity: 0.8,
+        entry: { ticket_id: 'A', title: 'a', category: 'network', resolution: ['x'], verified: true },
+      },
+      {
+        similarity: 0.7,
+        entry: { ticket_id: 'B', title: 'b', category: 'network', resolution: ['y'], verified: false },
+      },
+    ]);
+    geminiReturns(validAnalysis);
+
+    const result = await service.analyzeTicket('t', 'd', []);
+    const prompt: string = mockGenerateContent.mock.calls[0][0];
+
+    expect(prompt).toContain('Verified resolution (confirmed by an engineer): x');
+    expect(prompt).toContain('AI-suggested resolution (not confirmed): y');
+    expect(result.similar_tickets.map((t) => t.verified)).toEqual([true, false]);
   });
 });
 

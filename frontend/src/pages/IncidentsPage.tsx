@@ -2,7 +2,8 @@ import React, { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { addToKnowledgeBase, deleteTicket } from '../services/api';
 import { useTickets } from '../hooks/useTickets';
-import { Ticket } from '../types';
+import { Ticket, TicketStatus } from '../types';
+import { STATUS_META, statusOf } from '../components/incidents/status';
 import Skeleton from '../components/ui/Skeleton';
 import ErrorCard from '../components/ui/ErrorCard';
 import TicketTable from '../components/incidents/TicketTable';
@@ -12,7 +13,11 @@ function IncidentsPage() {
   const { data: tickets = [], isLoading, error, refetch } = useTickets();
   const queryClient = useQueryClient();
 
-  const [selected, setSelected] = useState<Ticket | null>(null);
+  // Store the id, not the ticket, so the panel always shows fresh data
+  // (e.g. right after resolving).
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const selected = tickets.find((t: Ticket) => t.ticket_id === selectedId) ?? null;
+  const [statusFilter, setStatusFilter] = useState<TicketStatus | 'all'>('all');
   const [checkedIds, setCheckedIds] = useState<Set<string>>(new Set());
   const [addedIds, setAddedIds] = useState<Set<string>>(new Set());
   const [adding, setAdding] = useState(false);
@@ -31,7 +36,7 @@ function IncidentsPage() {
     onSuccess: (_data, id) => {
       setActionError(null);
       queryClient.invalidateQueries({ queryKey: ['tickets'] });
-      if (selected?.ticket_id === id) setSelected(null);
+      if (selectedId === id) setSelectedId(null);
       setCheckedIds((prev) => {
         const next = new Set(prev);
         next.delete(id);
@@ -43,7 +48,16 @@ function IncidentsPage() {
     },
   });
 
+  const statusCounts = tickets.reduce(
+    (acc: Record<string, number>, t: Ticket) => {
+      acc[statusOf(t)] = (acc[statusOf(t)] || 0) + 1;
+      return acc;
+    },
+    {}
+  );
+
   const filteredTickets = tickets.filter((t: Ticket) => {
+    if (statusFilter !== 'all' && statusOf(t) !== statusFilter) return false;
     const q = search.toLowerCase();
     return (
       t.ticket_id.toLowerCase().includes(q) ||
@@ -72,7 +86,7 @@ function IncidentsPage() {
   }
 
   function handleSelect(ticket: Ticket) {
-    setSelected(selected?.ticket_id === ticket.ticket_id ? null : ticket);
+    setSelectedId(selectedId === ticket.ticket_id ? null : ticket.ticket_id);
   }
 
   async function handleAddToKB() {
@@ -142,7 +156,7 @@ function IncidentsPage() {
     }
 
     setCheckedIds(new Set());
-    setSelected(null);
+    setSelectedId(null);
     setBulkDeleting(false);
     queryClient.invalidateQueries({ queryKey: ['tickets'] });
   }
@@ -183,6 +197,34 @@ function IncidentsPage() {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+      {/* status filter */}
+      <div role="tablist" aria-label="Filter by status" style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+        {(['all', 'open', 'in_progress', 'resolved'] as const).map((key) => {
+          const active = statusFilter === key;
+          const count = key === 'all' ? tickets.length : statusCounts[key] || 0;
+          return (
+            <button
+              key={key}
+              role="tab"
+              aria-selected={active}
+              onClick={() => setStatusFilter(key)}
+              style={{
+                padding: '6px 12px',
+                borderRadius: 999,
+                border: `1px solid ${active ? '#0f172a' : '#e2e8f0'}`,
+                background: active ? '#0f172a' : 'white',
+                color: active ? 'white' : '#334155',
+                fontSize: 13,
+                cursor: 'pointer',
+              }}
+            >
+              {key === 'all' ? 'All' : STATUS_META[key].label}{' '}
+              <span style={{ opacity: 0.7 }}>{count}</span>
+            </button>
+          );
+        })}
+      </div>
+
       {/* search bar */}
       <div style={{ display: 'flex', gap: 8 }}>
         <input
@@ -270,6 +312,7 @@ function IncidentsPage() {
           <button
             onClick={handleAddToKB}
             disabled={adding}
+            title="Saves the AI's suggested fix as an unverified reference. Resolve a ticket to save a verified fix instead."
             style={{
               padding: '6px 12px',
               borderRadius: 8,
@@ -282,7 +325,7 @@ function IncidentsPage() {
               opacity: adding ? 0.6 : 1,
             }}
           >
-            {adding ? 'Adding...' : 'Add to Knowledge Base'}
+            {adding ? 'Adding...' : 'Add to KB (unverified)'}
           </button>
         </div>
       </div>
@@ -334,7 +377,11 @@ function IncidentsPage() {
 
       {/* detail panel */}
       {selected?.analysis && (
-        <TicketDetailPanel ticket={selected} onClose={() => setSelected(null)} />
+        <TicketDetailPanel
+          key={selected.ticket_id}
+          ticket={selected}
+          onClose={() => setSelectedId(null)}
+        />
       )}
     </div>
   );

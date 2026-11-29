@@ -50,8 +50,16 @@ Built for real operational complexity. Not a tutorial project.
 
 - **RAG pipeline** — uses vector embeddings and cosine similarity search to
   surface semantically similar past incidents and improve analysis accuracy
-- **Knowledge base** — learns from resolved incidents over time, informing
-  future analyses with real historical context
+- **Closed feedback loop** — engineers resolve tickets by confirming or
+  editing the AI's steps. The fix that actually worked becomes a *verified*
+  knowledge base entry, and the AI's suggestion is scored as worked as-is,
+  needed changes, or wrong
+- **Measurable improvement** — the dashboard compares how often the AI's fix
+  worked when it had similar past incidents to draw on versus when it didn't
+- **Recurring incident detection** — near-identical past incidents are flagged
+  so teams can fix the underlying cause instead of the symptom
+- **Knowledge base** — verified fixes are weighted above unverified AI
+  suggestions when informing future analyses
 - **Bulk analysis** — upload JSON or Excel files and analyze multiple tickets
   at once with a real-time progress bar
 - **Temperature control** — adjustable AI creativity from fully deterministic
@@ -153,6 +161,8 @@ npm start
 | `GET`  | `/tickets/:id`          | Get ticket by ID                  |
 | `POST` | `/tickets`              | Analyze and store a single ticket |
 | `POST` | `/tickets/bulk-analyze` | Bulk analyze multiple tickets     |
+| `PATCH`  | `/tickets/:id/status`  | Set status to `open` / `in_progress` (reopening clears the resolution) |
+| `POST`   | `/tickets/:id/resolve` | Record the verified fix and AI outcome; saves a verified KB entry |
 | `DELETE` | `/tickets/:id`        | Delete a ticket                   |
 
 ### Analysis
@@ -171,6 +181,21 @@ npm start
 | `DELETE` | `/knowledge-base/:ticket_id` | Remove a knowledge base entry          |
 
 ---
+
+## The feedback loop
+
+```
+analyze ──▶ open ──▶ in progress ──▶ resolve
+   ▲                                    │  engineer confirms or edits the steps
+   │                                    ▼
+   └──── verified knowledge base ◀── fix that actually worked
+                                        + outcome: worked / needed changes / wrong
+```
+
+Entries saved straight from AI output are marked **unverified**, and the
+prompt tells the model to trust them less. Only resolving a ticket produces a
+**verified** entry, so the system learns from what worked in practice, not
+from its own guesses.
 
 ## How the RAG pipeline works
 

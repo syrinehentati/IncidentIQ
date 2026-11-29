@@ -149,3 +149,81 @@ export function SimilarityChart({ tickets }: { tickets: Ticket[] }) {
     </ChartCard>
   );
 }
+// ─── AI outcome by retrieval context ─────────────────────────────────────────
+// Diverging scale: blue = worked, neutral gray = needed changes, orange = wrong.
+const OUTCOME_SERIES = [
+  { key: 'accepted', label: 'Worked as suggested', color: '#2a78d6', ink: '#ffffff' },
+  { key: 'edited', label: 'Needed changes', color: '#b4b2a9', ink: '#0b0b0b' },
+  { key: 'rejected', label: 'AI was wrong', color: '#eb6834', ink: '#0b0b0b' },
+] as const;
+
+type OutcomeKey = (typeof OUTCOME_SERIES)[number]['key'];
+
+/**
+ * Answers "does the knowledge base make the AI better?" by comparing outcomes
+ * of resolved tickets that had similar past incidents in the prompt against
+ * those that had none.
+ */
+export function OutcomeByContextChart({ tickets }: { tickets: Ticket[] }) {
+  const groups = [
+    { name: 'With past incidents', match: (t: Ticket) => (t.analysis?.similar_tickets?.length ?? 0) > 0 },
+    { name: 'No past incidents', match: (t: Ticket) => (t.analysis?.similar_tickets?.length ?? 0) === 0 },
+  ].map((g) => {
+    const rows = tickets.filter((t) => t.resolution_outcome && g.match(t));
+    const counts = { accepted: 0, edited: 0, rejected: 0 } as Record<OutcomeKey, number>;
+    rows.forEach((t) => {
+      counts[t.resolution_outcome as OutcomeKey] += 1;
+    });
+    return { ...g, n: rows.length, counts };
+  }).filter((g) => g.n > 0);
+
+  if (groups.length === 0) {
+    return (
+      <ChartCard title="Did the AI's fix work?">
+        <p style={{ color: '#94a3b8', fontSize: 13, margin: 0 }}>
+          No resolved incidents yet. Resolve tickets from the Incidents page to
+          see how often the AI's suggestion was right, and whether past
+          incidents make it better.
+        </p>
+      </ChartCard>
+    );
+  }
+
+  const yLabels = groups.map((g) => `${g.name} (n=${g.n})`);
+
+  return (
+    <ChartCard title="Did the AI's fix work?">
+      <Plot
+        data={OUTCOME_SERIES.map((s) => {
+          const pct = groups.map((g) => (g.counts[s.key] / g.n) * 100);
+          return {
+            type: 'bar',
+            orientation: 'h',
+            name: s.label,
+            y: yLabels,
+            x: pct,
+            customdata: groups.map((g) => [g.counts[s.key], g.n]),
+            text: pct.map((p) => (p >= 8 ? `${Math.round(p)}%` : '')),
+            textposition: 'inside',
+            insidetextanchor: 'middle',
+            textfont: { color: s.ink, size: 12 },
+            hovertemplate: `${s.label}: %{customdata[0]} of %{customdata[1]} (%{x:.0f}%)<extra></extra>`,
+            marker: { color: s.color, line: { color: '#ffffff', width: 2 } },
+          };
+        })}
+        layout={{
+          ...layoutBase,
+          height: 80 + groups.length * 56,
+          barmode: 'stack',
+          showlegend: true,
+          legend: { orientation: 'h', x: 0, y: -0.25, traceorder: 'normal' },
+          margin: { t: 10, r: 10, b: 50, l: 170 },
+          xaxis: { range: [0, 100], ticksuffix: '%', showgrid: true, gridcolor: '#eef0f3', zeroline: false },
+          yaxis: { autorange: 'reversed' },
+        }}
+        config={config}
+        style={{ width: '100%' }}
+      />
+    </ChartCard>
+  );
+}

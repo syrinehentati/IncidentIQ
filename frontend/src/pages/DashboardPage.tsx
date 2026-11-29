@@ -1,12 +1,26 @@
 import React, { useMemo } from 'react';
 import { useDashboardStats } from '../hooks/useDashboard';
 import { Ticket } from '../types';
-import { CategoryChart, SeverityChart, SimilarityChart, TimelineChart } from '../components/ui/charts';
-function Badge({ label, value }: { label: string; value: string | number }) {
+import {
+  CategoryChart,
+  OutcomeByContextChart,
+  SeverityChart,
+  SimilarityChart,
+  TimelineChart,
+} from '../components/ui/charts';
+function Badge({
+  label,
+  value,
+  hint,
+}: {
+  label: string;
+  value: string | number;
+  hint?: string;
+}) {
   return (
     <div
       style={{
-        flex: 1,
+        flex: '1 1 160px',
         padding: 16,
         borderRadius: 12,
         background: '#ffffff',
@@ -15,12 +29,17 @@ function Badge({ label, value }: { label: string; value: string | number }) {
     >
       <p style={{ margin: 0, fontSize: 12, color: '#64748b' }}>{label}</p>
       <h2 style={{ margin: '6px 0 0', fontSize: 20 }}>{value}</h2>
+      {hint && (
+        <p style={{ margin: '4px 0 0', fontSize: 12, color: '#94a3b8' }}>
+          {hint}
+        </p>
+      )}
     </div>
   );
 }
 
 export default function DashboardPage() {
- const { tickets, kbCount, isLoading } = useDashboardStats();
+ const { tickets, kbCount, kbVerified, isLoading } = useDashboardStats();
   const stats = useMemo(() => {
     const total = tickets.length;
     const critical = tickets.filter(
@@ -36,7 +55,25 @@ export default function DashboardPage() {
     const topCategory =
       Object.entries(categories).sort((a, b) => b[1] - a[1])[0]?.[0] || 'N/A';
 
-    return { total, critical, topCategory };
+    const active = tickets.filter(
+      (t: Ticket) => (t.status ?? 'open') !== 'resolved'
+    ).length;
+    const withOutcome = tickets.filter((t: Ticket) => t.resolution_outcome);
+    const accepted = withOutcome.filter(
+      (t: Ticket) => t.resolution_outcome === 'accepted'
+    ).length;
+    const acceptance = withOutcome.length
+      ? `${Math.round((accepted / withOutcome.length) * 100)}%`
+      : '—';
+
+    return {
+      total,
+      critical,
+      topCategory,
+      active,
+      acceptance,
+      resolved: withOutcome.length,
+    };
   }, [tickets]);
 
 if (isLoading) return (
@@ -48,19 +85,36 @@ if (isLoading) return (
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
       {/* KPI ROW */}
-      <div style={{ display: 'flex', gap: 16 }}>
-        <Badge label="Total Incidents" value={stats.total} />
-        <Badge label="Critical Issues" value={stats.critical} />
-        <Badge label="Knowledge Base" value={kbCount} />
+      <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap' }}>
+        <Badge
+          label="Active Incidents"
+          value={stats.active}
+          hint={`${stats.total} total · ${stats.critical} critical`}
+        />
+        <Badge
+          label="AI Fix Worked As-Is"
+          value={stats.acceptance}
+          hint={
+            stats.resolved
+              ? `across ${stats.resolved} resolved`
+              : 'resolve tickets to measure'
+          }
+        />
+        <Badge
+          label="Verified Fixes"
+          value={kbVerified}
+          hint={`of ${kbCount} knowledge base entries`}
+        />
         <Badge label="Top Category" value={stats.topCategory} />
       </div>
+
+      <OutcomeByContextChart tickets={tickets} />
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
         <CategoryChart tickets={tickets} />
         <SeverityChart tickets={tickets} />
         <TimelineChart tickets={tickets} />
         <SimilarityChart tickets={tickets} />
       </div>
-      <TimelineChart tickets={tickets} />
       {/* INSIGHT PANEL */}
       <div
         style={{

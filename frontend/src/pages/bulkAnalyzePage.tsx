@@ -559,7 +559,7 @@ function BulkAnalyzePage() {
               >
                 {adding
                   ? 'Adding…'
-                  : `+ Add ${newToAddCount > 0 ? newToAddCount : ''} to Knowledge Base`}
+                  : `+ Add ${newToAddCount > 0 ? newToAddCount : ''} to Knowledge Base (unverified)`}
               </button>
             </div>
           </div>

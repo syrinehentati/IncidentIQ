@@ -175,4 +175,43 @@ describe('KnowledgeBaseService', () => {
       expect(result.ticket_id).toBe('TKT-099');
     });
   });
+
+  describe('saveVerified', () => {
+    const input = {
+      ticket_id: ' tkt-5 ',
+      title: 't',
+      description: 'd',
+      logs: ['l'],
+      resolution: ['real fix'],
+      category: 'network',
+      severity: 'high',
+      detected_language: 'en',
+    };
+
+    it('upgrades an existing AI-suggested entry without re-embedding', async () => {
+      const existing = { ...entry('TKT-5', [1, 0]), verified: false };
+      repo.findOne.mockResolvedValue(existing);
+
+      const result = await service.saveVerified(input);
+
+      expect(repo.findOne).toHaveBeenCalledWith({ where: { ticket_id: 'TKT-5' } });
+      expect(embeddings.generateEmbedding).not.toHaveBeenCalled();
+      expect(result.verified).toBe(true);
+      expect(result.resolution).toEqual(['real fix']);
+      expect(result.category).toBe('network');
+    });
+
+    it('creates a verified entry when none exists', async () => {
+      repo.findOne.mockResolvedValue(null);
+      embeddings.generateEmbedding.mockResolvedValue([0.3, 0.4]);
+
+      const result = await service.saveVerified(input);
+
+      expect(result).toMatchObject({
+        ticket_id: 'TKT-5',
+        verified: true,
+        embedding: [0.3, 0.4],
+      });
+    });
+  });
 });

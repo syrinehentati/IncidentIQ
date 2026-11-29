@@ -1,6 +1,7 @@
 import { Ticket } from '../../types';
 import React, { useState } from 'react';
 import { Trash2 } from 'lucide-react';
+import { STATUS_META, statusOf } from './status';
 const severityColors: Record<string, string> = {
   low: '#22c55e',
   medium: '#f59e0b',
@@ -73,6 +74,23 @@ function TicketRow({
       {/* title */}
       <td style={{ padding: '12px 10px', fontSize: 14, fontWeight: 500 }}>
         {ticket.title}
+      </td>
+
+      {/* status */}
+      <td style={{ padding: '12px 10px' }}>
+        <span
+          style={{
+            padding: '3px 10px',
+            borderRadius: 999,
+            fontSize: 12,
+            fontWeight: 600,
+            whiteSpace: 'nowrap',
+            color: STATUS_META[statusOf(ticket)].color,
+            background: STATUS_META[statusOf(ticket)].background,
+          }}
+        >
+          {STATUS_META[statusOf(ticket)].label}
+        </span>
       </td>
 
       {/* severity badge */}

@@ -51,6 +51,45 @@ export class KnowledgeBaseService {
     return this.kbRepository.save(entry);
   }
 
+  /**
+   * Stores the engineer-confirmed fix for a ticket. Creates the entry if it
+   * does not exist, or upgrades an existing (possibly AI-suggested) entry in
+   * place. The embedding is of the ticket text, so it is reused when present.
+   */
+  async saveVerified(input: {
+    ticket_id: string;
+    title: string;
+    description: string;
+    logs: string[];
+    resolution: string[];
+    category: string;
+    severity: string;
+    detected_language: string;
+  }): Promise<KnowledgeBaseEntity> {
+    const ticket_id = input.ticket_id.trim().toUpperCase();
+    const existing = await this.kbRepository.findOne({ where: { ticket_id } });
+
+    if (existing) {
+      existing.resolution = input.resolution;
+      existing.category = input.category;
+      existing.severity = input.severity;
+      existing.verified = true;
+      return this.kbRepository.save(existing);
+    }
+
+    const embedding = await this.embeddingService.generateEmbedding(
+      this.embeddingService.prepareTicketText(
+        input.title,
+        input.description,
+        input.logs
+      )
+    );
+
+    return this.kbRepository.save(
+      this.kbRepository.create({ ...input, ticket_id, embedding, verified: true })
+    );
+  }
+
   async findSimilar(
     title: string,
     description: string,

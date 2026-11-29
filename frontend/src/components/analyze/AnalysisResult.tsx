@@ -223,8 +223,8 @@ function AnalysisResult({ analysis, ticketData }: Props) {
                 fontWeight: 600,
               }}
             >
-              ✓ Added to knowledge base. Future analyses will learn from this
-              incident.
+              ✓ Added to the knowledge base as an unverified reference. Resolve
+              the ticket from Incidents to record the fix that actually worked.
             </p>
           ) : (
             <button
@@ -241,7 +241,7 @@ function AnalysisResult({ analysis, ticketData }: Props) {
                 cursor: adding ? 'not-allowed' : 'pointer',
               }}
             >
-              {adding ? 'Adding...' : '+ Add to Knowledge Base'}
+              {adding ? 'Adding...' : '+ Add to Knowledge Base (unverified)'}
             </button>
           )}
           {addError && (

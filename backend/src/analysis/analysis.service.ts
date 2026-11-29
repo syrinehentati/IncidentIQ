@@ -101,6 +101,7 @@ export class AnalysisService {
       title: s.entry.title,
       similarity: Math.round(s.similarity * 100),
       category: s.entry.category,
+      verified: s.entry.verified ?? false,
       recurring: s.similarity >= RECURRENCE_THRESHOLD,
     }));
 
@@ -120,7 +121,7 @@ export class AnalysisService {
     const context =
       similarTickets.length > 0
         ? `
-SIMILAR PAST INCIDENTS FROM KNOWLEDGE BASE (verified history, trust these):
+SIMILAR PAST INCIDENTS FROM KNOWLEDGE BASE:
 ${similarTickets
   .map(
     (s, i) => `
@@ -129,13 +130,18 @@ Incident ${i + 1} (${Math.round(s.similarity * 100)}% similar${
     }):
 Title: ${s.entry.title}
 Category: ${s.entry.category}
-Resolution that worked: ${s.entry.resolution.join(' | ')}
+${
+      s.entry.verified
+        ? 'Verified resolution (confirmed by an engineer)'
+        : 'AI-suggested resolution (not confirmed)'
+    }: ${s.entry.resolution.join(' | ')}
 `,
   )
   .join('\n')}
-Use these past incidents as context. If one is the same issue recurring, say so
-in the summary and prefer its proven resolution, adding a step that addresses
-why it keeps coming back.
+Use these past incidents as context. Weigh verified resolutions much more
+heavily than AI-suggested ones, which may be wrong. If one is the same issue
+recurring, say so in the summary and prefer its resolution (if verified),
+adding a step that addresses why it keeps coming back.
 `
         : '';
 

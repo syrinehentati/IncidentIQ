@@ -9,6 +9,7 @@ import { KnowledgeBaseModule } from './knowledge-base/knowledge-base.module';
 import { TicketEntity } from './tickets/entites/ticket.entity';
 import { KnowledgeBaseEntity } from './knowledge-base/entities/knowledge-base.entity';
 import { InitialSchema1764400000000 } from './migrations/1764400000000-InitialSchema';
+import { ResolutionWorkflow1764500000000 } from './migrations/1764500000000-ResolutionWorkflow';
 
 @Module({
   imports: [
@@ -23,7 +24,10 @@ import { InitialSchema1764400000000 } from './migrations/1764400000000-InitialSc
         // Schema changes go through migrations; synchronize can silently drop
         // columns (and their data) when an entity changes.
         synchronize: false,
-        migrations: [InitialSchema1764400000000],
+        migrations: [
+          InitialSchema1764400000000,
+          ResolutionWorkflow1764500000000,
+        ],
         migrationsRun: true,
         ssl:
           config.get('NODE_ENV') === 'production'

@@ -37,6 +37,13 @@ export class KnowledgeBaseEntity {
   @Column({ type: 'float', array: true })
     embedding!: number[];
 
+  /**
+   * true when the resolution was confirmed by an engineer resolving the ticket;
+   * false when it is an AI suggestion saved for reference.
+   */
+  @Column({ type: 'boolean', default: false })
+    verified!: boolean;
+
   @CreateDateColumn()
     created_at!: Date;
 }

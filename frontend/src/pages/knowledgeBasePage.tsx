@@ -297,6 +297,7 @@ function KnowledgeBase() {
               <th style={headerCell}>Category</th>
               <th style={headerCell}>Severity</th>
               <th style={headerCell}>Language</th>
+              <th style={headerCell}>Fix</th>
               <th style={headerCell}>Added</th>
               <th style={headerCell}></th>
             </tr>
@@ -376,6 +377,22 @@ function KnowledgeBase() {
                 </td>
                 <td style={{ padding: '12px', fontSize: '13px' }}>
                   {entry.detected_language}
+                </td>
+                <td style={{ padding: '12px' }}>
+                  <span
+                    title={
+                      entry.verified
+                        ? 'Confirmed by an engineer when the ticket was resolved'
+                        : 'Saved from AI output; not yet confirmed'
+                    }
+                    style={{
+                      fontSize: '12px',
+                      fontWeight: 600,
+                      color: entry.verified ? '#15803d' : '#64748b',
+                    }}
+                  >
+                    {entry.verified ? '✓ Verified' : 'Unverified'}
+                  </span>
                 </td>
                 <td style={{ padding: '12px', fontSize: '12px', color: '#999' }}>
                   {new Date(entry.created_at).toLocaleDateString()}
@@ -502,7 +519,9 @@ function KnowledgeBase() {
                 textTransform: 'uppercase',
               }}
             >
-              Resolution that worked
+              {selected.verified
+                ? 'Resolution that worked (verified)'
+                : 'AI-suggested resolution (not yet verified)'}
             </h4>
             <ol
               style={{

@@ -2,7 +2,9 @@ import axios, { AxiosError } from 'axios';
 import {
   AddToKnowledgeBasePayload,
   KnowledgeBaseEntry,
+  ResolveTicketPayload,
   Ticket,
+  TicketStatus,
   TicketFormData,
 } from '../types';
 
@@ -71,6 +73,36 @@ export const bulkAnalyze = async (tickets?: Ticket[]): Promise<Ticket[]> => {
     const response = await api.post<Ticket[]>(
       '/tickets/bulk-analyze',
       tickets ? { tickets } : {}
+    );
+    return response.data;
+  } catch (err) {
+    throw handleApiError(err);
+  }
+};
+
+export const resolveTicket = async (
+  ticketId: string,
+  payload: ResolveTicketPayload
+): Promise<Ticket> => {
+  try {
+    const response = await api.post<Ticket>(
+      `/tickets/${encodeURIComponent(ticketId)}/resolve`,
+      payload
+    );
+    return response.data;
+  } catch (err) {
+    throw handleApiError(err);
+  }
+};
+
+export const updateTicketStatus = async (
+  ticketId: string,
+  status: Exclude<TicketStatus, 'resolved'>
+): Promise<Ticket> => {
+  try {
+    const response = await api.patch<Ticket>(
+      `/tickets/${encodeURIComponent(ticketId)}/status`,
+      { status }
     );
     return response.data;
   } catch (err) {
