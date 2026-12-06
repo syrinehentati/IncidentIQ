@@ -243,17 +243,21 @@ from its own guesses.
 - The knowledge base is shared across groups: every team learns from every
   verified fix
 
-**Deploying with the frontend on a different site** (e.g. Netlify + Render):
-set `NODE_ENV=production`, `JWT_SECRET`, `CORS_ORIGINS=<frontend URL>`,
-`COOKIE_SAMESITE=none` and `TRUST_PROXY=1`. Browsers that block third-party
-cookies (Safari) need the API served from the same site; the simplest way on
-Netlify is a proxy rule in `frontend/public/_redirects`:
+**Deploying (Netlify frontend + Render backend).** The frontend calls the API
+through Netlify (`frontend/netlify.toml` forwards `/api/*` to Render), so the
+session cookie is first-party and no CORS or third-party-cookie setup is
+needed. On the backend host set:
 
-```
-/api/*  https://your-backend.example.com/:splat  200
-```
+| Variable | Value |
+| -------- | ----- |
+| `NODE_ENV` | `production` |
+| `JWT_SECRET` | 48+ random hex characters |
+| `DEMO_MODE` | `true` for a public demo with one-click role logins |
+| `TRUST_PROXY` | `2` (Netlify proxy + Render's load balancer), so rate limits apply per visitor |
 
-with `REACT_APP_API_URL=/api`, after which `COOKIE_SAMESITE` can stay `lax`.
+To call the API directly from another site instead, set `CORS_ORIGINS` to the
+frontend URL and `COOKIE_SAMESITE=none`; browsers that block third-party
+cookies will then fail to keep users signed in.
 
 ## Evaluating the AI
 
